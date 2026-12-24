@@ -588,13 +588,13 @@
         osc.stop(now + 0.035);
       }
 
-      function speak(text) {
+      function speak(text, rateOverride = null) {
         if (!state.voiceEnabled || !("speechSynthesis" in window)) return;
         try {
           window.speechSynthesis.cancel();
           const uttr = new SpeechSynthesisUtterance(text);
           uttr.lang = "ja-JP";
-          uttr.rate = state.voiceRate;
+          uttr.rate = typeof rateOverride === "number" ? rateOverride : state.voiceRate;
           uttr.pitch = 1.0;
           uttr.volume = 1.0;
           window.speechSynthesis.speak(uttr);
@@ -641,7 +641,7 @@
         applyPhaseVisual(step);
         updateCycleUI();
         playChime(step.freq);
-        speak(step.speech);
+        speak(step.speech, 1.35);
         vibrate(step.vib);
       }
 
