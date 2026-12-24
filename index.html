@@ -448,16 +448,16 @@
       </div>
       <div class="custom-row">
         <label for="voiceRateRange">本編速度</label>
-        <input id="voiceRateRange" type="range" min="0.5" max="1.8" step="0.05" value="0.95" />
+        <input id="voiceRateRange" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
         <button class="step-btn" data-step="rate:-0.05" type="button">−</button>
-        <div class="val-badge" id="voiceRateVal">0.95x</div>
+        <div class="val-badge" id="voiceRateVal">1.00x</div>
         <button class="step-btn" data-step="rate:0.05" type="button">＋</button>
       </div>
       <div class="custom-row">
         <label for="prepRateRange">準備速度</label>
-        <input id="prepRateRange" type="range" min="0.5" max="1.8" step="0.05" value="1.35" />
+        <input id="prepRateRange" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
         <button class="step-btn" data-step="prepRate:-0.05" type="button">−</button>
-        <div class="val-badge" id="prepRateVal">1.35x</div>
+        <div class="val-badge" id="prepRateVal">1.00x</div>
         <button class="step-btn" data-step="prepRate:0.05" type="button">＋</button>
       </div>
     </section>
@@ -510,8 +510,8 @@
         customCycles: 10,
         prepEnabled: true,
         voiceEnabled: true,
-        voiceRate: 0.95,
-        prepVoiceRate: 1.35,
+        voiceRate: 1.0,
+        prepVoiceRate: 1.0,
         chimeEnabled: true,
         tickEnabled: true,
         vibEnabled: true,

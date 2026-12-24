@@ -1,4 +1,4 @@
-const CACHE_NAME = "breathing-timer-v5";
+const CACHE_NAME = "breathing-timer-v6";
 const ASSETS = [
   "./",
   "./index.html",
