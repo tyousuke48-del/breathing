@@ -139,7 +139,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 260px;
+      min-height: 270px;
       overflow: hidden;
     }
 
@@ -179,12 +179,13 @@
       transition-property: transform, box-shadow;
       transition-timing-function: ease-in-out;
       will-change: transform;
+      padding: 8px;
     }
 
     .phase-label {
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       color: #f8fafc;
       text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
     }
@@ -199,11 +200,26 @@
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
     }
 
+    .guide-text {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: var(--silver);
+      text-align: center;
+      max-width: 96%;
+      z-index: 2;
+    }
+
     .cycle-status {
       margin-top: 10px;
       font-size: 0.8rem;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
+      z-index: 2;
     }
 
     .controls {
@@ -333,6 +349,7 @@
         <p>オフライン完結・PWA・Shokz対応</p>
       </div>
       <div class="toggles">
+        <button id="togglePrep" class="icon-btn active" type="button" aria-pressed="true">準備</button>
         <button id="toggleVoice" class="icon-btn active" type="button" aria-pressed="true">音声</button>
         <button id="toggleChime" class="icon-btn active" type="button" aria-pressed="true">音</button>
         <button id="toggleTick" class="icon-btn active" type="button" aria-pressed="true">ティック</button>
@@ -355,6 +372,7 @@
         <div class="phase-label" id="phaseLabel">準備</div>
         <div class="phase-count" id="phaseCount">-</div>
       </div>
+      <div class="guide-text hidden" id="guideText"></div>
       <div class="cycle-status" id="cycleStatus">サイクル 0 / 4</div>
     </section>
 
@@ -455,17 +473,43 @@
         abdominal: { inhale: 4, hold1: 2, exhale: 6, hold2: 0 }
       };
 
+      const PREP_STEPS = [
+        {
+          key: "prep1",
+          label: "姿勢を整える",
+          guide: "1. 椅子に座るか、床に楽な姿勢で背筋を伸ばします。肩の力はストンと抜き、軽く目を閉じるか、一点をぼんやり見つめます。",
+          speech: "1。姿勢を整える。椅子に座るか、床に楽な姿勢で背筋を伸ばします。肩の力はストンと抜き、軽く目を閉じるか、一点をぼんやり見つめます。",
+          sec: 12,
+          scale: 0.92,
+          freq: 440,
+          vib: [30]
+        },
+        {
+          key: "prep2",
+          label: "吐き切る",
+          guide: "2. まず、お腹をへこませながら、口から細く長く息を吐き出します。肺の古い空気を出し切ることで、次の息が自然と深く入ってきます。",
+          speech: "2。息を完全に吐き切る。まず、お腹をへこませながら、口から細く長く息を吐き出します。肺の古い空気を出し切ることで、次の息が自然と深く入ってきます。",
+          sec: 12,
+          scale: 0.74,
+          freq: 360,
+          vib: [50]
+        }
+      ];
+
       const state = {
         mode: "box",
         custom: { inhale: 4, hold1: 4, exhale: 4, hold2: 4 },
-        targetCycles: 4, // 0 = infinite
+        targetCycles: 4,
         customCycles: 10,
+        prepEnabled: true,
         voiceEnabled: true,
         voiceRate: 0.95,
         chimeEnabled: true,
         tickEnabled: true,
         vibEnabled: true,
         running: false,
+        inPrep: false,
+        prepIndex: 0,
         completedCycles: 0,
         phaseIndex: 0,
         remainingSec: 0,
@@ -478,6 +522,7 @@
       const ripple2 = document.getElementById("ripple2");
       const phaseLabel = document.getElementById("phaseLabel");
       const phaseCount = document.getElementById("phaseCount");
+      const guideText = document.getElementById("guideText");
       const cycleStatus = document.getElementById("cycleStatus");
       const startPauseBtn = document.getElementById("startPauseBtn");
       const resetBtn = document.getElementById("resetBtn");
@@ -565,7 +610,11 @@
 
       function updateCycleUI() {
         const targetText = state.targetCycles === 0 ? "∞" : String(state.targetCycles);
-        cycleStatus.textContent = `サイクル ${state.completedCycles} / ${targetText}`;
+        if (state.inPrep) {
+          cycleStatus.textContent = `準備 ${state.prepIndex + 1} / ${PREP_STEPS.length}`;
+        } else {
+          cycleStatus.textContent = `サイクル ${state.completedCycles} / ${targetText}`;
+        }
         cycleLabel.textContent = state.targetCycles === 0 ? "無限 (∞)" : `${state.targetCycles}回`;
       }
 
@@ -576,14 +625,34 @@
         orb.style.transform = `scale(${phase.scale})`;
         ripple1.style.transform = `scale(${phase.scale * 1.04})`;
         ripple2.style.transform = `scale(${phase.scale * 1.1})`;
+        if (phase.guide) {
+          guideText.textContent = phase.guide;
+          guideText.classList.remove("hidden");
+        } else {
+          guideText.classList.add("hidden");
+        }
+      }
+
+      function enterPrep(index) {
+        state.inPrep = true;
+        state.prepIndex = index;
+        const step = PREP_STEPS[index];
+        state.remainingSec = step.sec;
+        applyPhaseVisual(step);
+        updateCycleUI();
+        playChime(step.freq);
+        speak(step.speech);
+        vibrate(step.vib);
       }
 
       function enterPhase(index) {
+        state.inPrep = false;
         const phases = getPhases();
         const phase = phases[index];
         state.phaseIndex = index;
         state.remainingSec = phase.sec;
         applyPhaseVisual(phase);
+        updateCycleUI();
         playChime(phase.freq);
         speak(phase.speech);
         vibrate(phase.vib);
@@ -593,6 +662,7 @@
         stopTimer();
         phaseLabel.textContent = "完了";
         phaseCount.textContent = "✓";
+        guideText.classList.add("hidden");
         orb.style.transitionDuration = "0.6s";
         orb.style.transform = "scale(0.95)";
         playChime(660);
@@ -605,7 +675,16 @@
         state.remainingSec -= 1;
         if (state.remainingSec > 0) {
           phaseCount.textContent = String(state.remainingSec);
-          playTick();
+          if (!state.inPrep) playTick();
+          return;
+        }
+        if (state.inPrep) {
+          const nextPrep = state.prepIndex + 1;
+          if (nextPrep < PREP_STEPS.length) {
+            enterPrep(nextPrep);
+          } else {
+            enterPhase(0);
+          }
           return;
         }
         const phases = getPhases();
@@ -633,12 +712,15 @@
         if (state.remainingSec <= 0) {
           if (state.targetCycles > 0 && state.completedCycles >= state.targetCycles) {
             state.completedCycles = 0;
-            updateCycleUI();
           }
-          enterPhase(0);
+          if (state.prepEnabled && state.completedCycles === 0 && !state.inPrep) {
+            enterPrep(0);
+          } else {
+            enterPhase(0);
+          }
         } else {
-          const phase = getPhases()[state.phaseIndex];
-          if (phase) applyPhaseVisual(phase);
+          const current = state.inPrep ? PREP_STEPS[state.prepIndex] : getPhases()[state.phaseIndex];
+          if (current) applyPhaseVisual(current);
         }
         state.timerId = setInterval(tick, 1000);
       }
@@ -658,11 +740,14 @@
 
       function resetAll() {
         stopTimer();
+        state.inPrep = false;
+        state.prepIndex = 0;
         state.completedCycles = 0;
         state.phaseIndex = 0;
         state.remainingSec = 0;
         phaseLabel.textContent = "準備";
         phaseCount.textContent = "-";
+        guideText.classList.add("hidden");
         orb.style.transitionDuration = "0.4s";
         orb.style.transform = "scale(0.88)";
         ripple1.style.transform = "scale(0.75)";
@@ -687,10 +772,17 @@
         });
       });
 
+      const togglePrep = document.getElementById("togglePrep");
       const toggleVoice = document.getElementById("toggleVoice");
       const toggleChime = document.getElementById("toggleChime");
       const toggleTick = document.getElementById("toggleTick");
       const toggleVib = document.getElementById("toggleVib");
+
+      togglePrep.addEventListener("click", () => {
+        state.prepEnabled = !state.prepEnabled;
+        togglePrep.classList.toggle("active", state.prepEnabled);
+        togglePrep.setAttribute("aria-pressed", String(state.prepEnabled));
+      });
 
       toggleVoice.addEventListener("click", () => {
         state.voiceEnabled = !state.voiceEnabled;
