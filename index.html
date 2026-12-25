@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <style>
+<style>
     :root {
       --bg-deep: #070b14;
       --bg-card: rgba(15, 23, 42, 0.72);
@@ -342,7 +342,7 @@
   </style>
 </head>
 <body>
-  <main class="app">
+<main class="app">
     <header>
       <div class="title-wrap">
         <h1>呼吸ガイドタイマー</h1>
@@ -472,7 +472,6 @@
       外部通信なし・ブラウザ標準機能（Web Speech API / Web Audio API）のみで動作します。設定は端末内に自動保存されます。
     </p>
   </main>
-
   <script>
     (() => {
       if ("serviceWorker" in navigator) {
@@ -480,6 +479,8 @@
           navigator.serviceWorker.register("./sw.js").catch(() => {});
         });
       }
+
+      const STORAGE_KEY = "breathing_timer_settings_v3";
 
       const PRESETS = {
         box: { inhale: 4, hold1: 4, exhale: 4, hold2: 4 },
@@ -549,6 +550,88 @@
       const prepRateVal = document.getElementById("prepRateVal");
       const testVoiceBtn = document.getElementById("testVoiceBtn");
       const cycleLabel = document.getElementById("cycleLabel");
+      const saveStatus = document.getElementById("saveStatus");
+      const customCycleRange = document.getElementById("customCycleRange");
+      const customCycleVal = document.getElementById("customCycleVal");
+
+      const togglePrep = document.getElementById("togglePrep");
+      const toggleVoice = document.getElementById("toggleVoice");
+      const toggleChime = document.getElementById("toggleChime");
+      const toggleTick = document.getElementById("toggleTick");
+      const toggleVib = document.getElementById("toggleVib");
+
+      let saveTimer = null;
+
+      function flashSaved() {
+        if (!saveStatus) return;
+        saveStatus.textContent = "保存済";
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          saveStatus.textContent = "自動保存";
+        }, 1200);
+      }
+
+      function saveSettings() {
+        try {
+          const payload = {
+            mode: state.mode,
+            custom: { ...state.custom },
+            targetCycles: state.targetCycles,
+            customCycles: state.customCycles,
+            prepEnabled: state.prepEnabled,
+            voiceEnabled: state.voiceEnabled,
+            voiceRate: state.voiceRate,
+            prepVoiceRate: state.prepVoiceRate,
+            chimeEnabled: state.chimeEnabled,
+            tickEnabled: state.tickEnabled,
+            vibEnabled: state.vibEnabled
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          flashSaved();
+        } catch (_) {}
+      }
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || typeof saved !== "object") return;
+
+          if (["box", "abdominal", "custom"].includes(saved.mode)) {
+            state.mode = saved.mode;
+          }
+          if (saved.custom && typeof saved.custom === "object") {
+            const clampSec = (v, min, max, fallback) => {
+              const n = Number(v);
+              return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+            };
+            state.custom.inhale = clampSec(saved.custom.inhale, 1, 20, state.custom.inhale);
+            state.custom.hold1 = clampSec(saved.custom.hold1, 0, 20, state.custom.hold1);
+            state.custom.exhale = clampSec(saved.custom.exhale, 1, 20, state.custom.exhale);
+            state.custom.hold2 = clampSec(saved.custom.hold2, 0, 20, state.custom.hold2);
+          }
+          if (Number.isFinite(Number(saved.customCycles))) {
+            state.customCycles = Math.max(1, Math.min(100, Math.round(Number(saved.customCycles))));
+          }
+          if (Number.isFinite(Number(saved.targetCycles))) {
+            const tc = Math.round(Number(saved.targetCycles));
+            state.targetCycles = tc === 0 ? 0 : Math.max(1, Math.min(100, tc));
+          }
+          if (typeof saved.prepEnabled === "boolean") state.prepEnabled = saved.prepEnabled;
+          if (typeof saved.voiceEnabled === "boolean") state.voiceEnabled = saved.voiceEnabled;
+          if (typeof saved.chimeEnabled === "boolean") state.chimeEnabled = saved.chimeEnabled;
+          if (typeof saved.tickEnabled === "boolean") state.tickEnabled = saved.tickEnabled;
+          if (typeof saved.vibEnabled === "boolean") state.vibEnabled = saved.vibEnabled;
+
+          const clampRate = (v, fallback) => {
+            const n = Number(v);
+            return Number.isFinite(n) ? Math.round(Math.max(0.5, Math.min(1.8, n)) * 100) / 100 : fallback;
+          };
+          state.voiceRate = clampRate(saved.voiceRate, state.voiceRate);
+          state.prepVoiceRate = clampRate(saved.prepVoiceRate, state.prepVoiceRate);
+        } catch (_) {}
+      }
 
       function getPhases() {
         const cfg = state.mode === "custom" ? state.custom : PRESETS[state.mode];
@@ -655,143 +738,7 @@
         const step = PREP_STEPS[index];
         state.remainingSec = step.sec;
         applyPhaseVisual(step);
-        const STORAGE_KEY = "breathing_timer_settings_v2";
-      const saveStatus = document.getElementById("saveStatus");
-      let saveTimer = null;
-
-      function flashSaved() {
-        if (!saveStatus) return;
-        saveStatus.textContent = "保存済";
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          saveStatus.textContent = "自動保存";
-        }, 1200);
-      }
-
-      function loadSettings() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const saved = JSON.parse(raw);
-          if (!saved || typeof saved !== "object") return;
-
-          if (["box", "abdominal", "custom"].includes(saved.mode)) {
-            state.mode = saved.mode;
-          }
-          if (saved.custom && typeof saved.custom === "object") {
-            const clampSec = (v, min, max, fallback) => {
-              const n = Number(v);
-              return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
-            };
-            state.custom.inhale = clampSec(saved.custom.inhale, 1, 20, state.custom.inhale);
-            state.custom.hold1 = clampSec(saved.custom.hold1, 0, 20, state.custom.hold1);
-            state.custom.exhale = clampSec(saved.custom.exhale, 1, 20, state.custom.exhale);
-            state.custom.hold2 = clampSec(saved.custom.hold2, 0, 20, state.custom.hold2);
-          }
-          if (Number.isFinite(Number(saved.customCycles))) {
-            state.customCycles = Math.max(1, Math.min(100, Math.round(Number(saved.customCycles))));
-          }
-          if (Number.isFinite(Number(saved.targetCycles))) {
-            const tc = Math.round(Number(saved.targetCycles));
-            state.targetCycles = tc === 0 ? 0 : Math.max(1, Math.min(100, tc));
-          }
-          if (typeof saved.prepEnabled === "boolean") state.prepEnabled = saved.prepEnabled;
-          if (typeof saved.voiceEnabled === "boolean") state.voiceEnabled = saved.voiceEnabled;
-          if (typeof saved.chimeEnabled === "boolean") state.chimeEnabled = saved.chimeEnabled;
-          if (typeof saved.tickEnabled === "boolean") state.tickEnabled = saved.tickEnabled;
-          if (typeof saved.vibEnabled === "boolean") state.vibEnabled = saved.vibEnabled;
-
-          const clampRate = (v, fallback) => {
-            const n = Number(v);
-            return Number.isFinite(n) ? Math.round(Math.max(0.5, Math.min(1.8, n)) * 100) / 100 : fallback;
-          };
-          state.voiceRate = clampRate(saved.voiceRate, state.voiceRate);
-          state.prepVoiceRate = clampRate(saved.prepVoiceRate, state.prepVoiceRate);
-        } catch (_) {}
-      }
-
-      function saveSettings() {
-        try {
-          const payload = {
-            mode: state.mode,
-            custom: state.custom,
-            targetCycles: state.targetCycles,
-            customCycles: state.customCycles,
-            prepEnabled: state.prepEnabled,
-            voiceEnabled: state.voiceEnabled,
-            voiceRate: state.voiceRate,
-            prepVoiceRate: state.prepVoiceRate,
-            chimeEnabled: state.chimeEnabled,
-            tickEnabled: state.tickEnabled,
-            vibEnabled: state.vibEnabled
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-          flashSaved();
-        } catch (_) {}
-      }
-
-      function syncUIFromState() {
-        document.querySelectorAll(".tab-btn").forEach((b) => {
-          b.classList.toggle("active", b.dataset.mode === state.mode);
-        });
-        customPanel.classList.toggle("hidden", state.mode !== "custom");
-
-        setCustomField("inhale", state.custom.inhale, false);
-        setCustomField("hold1", state.custom.hold1, false);
-        setCustomField("exhale", state.custom.exhale, false);
-        setCustomField("hold2", state.custom.hold2, false);
-
-        customCycleRange.value = String(state.customCycles);
-        customCycleVal.textContent = String(state.customCycles);
-
-        const isPreset = [4, 11, 24, 0].includes(state.targetCycles);
-        document.querySelectorAll(".preset-btn").forEach((b) => {
-          const v = b.dataset.cycles;
-          const active = isPreset ? Number(v) === state.targetCycles : v === "custom";
-          b.classList.toggle("active", active);
-        });
-        customCyclePanel.classList.toggle("hidden", isPreset);
-
-        setVoiceRate(state.voiceRate, false);
-        setPrepVoiceRate(state.prepVoiceRate, false);
-
-        const setToggleUI = (el, enabled) => {
-          el.classList.toggle("active", enabled);
-          el.setAttribute("aria-pressed", String(enabled));
-        };
-        setToggleUI(togglePrep, state.prepEnabled);
-        setToggleUI(toggleVoice, state.voiceEnabled);
-        setToggleUI(toggleChime, state.chimeEnabled);
-        setToggleUI(toggleTick, state.tickEnabled);
-        setToggleUI(toggleVib, state.vibEnabled);
-        voiceSettingsPanel.classList.toggle("hidden", !state.voiceEnabled);
-
         updateCycleUI();
-      }
-
-      const resetDefaultsBtn = document.getElementById("resetDefaultsBtn");
-      if (resetDefaultsBtn) {
-        resetDefaultsBtn.addEventListener("click", () => {
-          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
-          state.mode = "box";
-          state.custom = { inhale: 4, hold1: 4, exhale: 4, hold2: 4 };
-          state.targetCycles = 4;
-          state.customCycles = 10;
-          state.prepEnabled = true;
-          state.voiceEnabled = true;
-          state.voiceRate = 1.0;
-          state.prepVoiceRate = 1.0;
-          state.chimeEnabled = true;
-          state.tickEnabled = true;
-          state.vibEnabled = true;
-          resetAll();
-          syncUIFromState();
-          if (saveStatus) saveStatus.textContent = "初期化済";
-        });
-      }
-
-      loadSettings();
-      syncUIFromState();
         playChime(step.freq);
         speak(step.speech, state.prepVoiceRate);
         vibrate(step.vib);
@@ -907,6 +854,88 @@
         updateCycleUI();
       }
 
+      function setVoiceRate(rate, persist = true) {
+        const clamped = Math.round(Math.max(0.5, Math.min(1.8, rate)) * 100) / 100;
+        state.voiceRate = clamped;
+        voiceRateRange.value = String(clamped);
+        voiceRateVal.textContent = `${clamped.toFixed(2)}x`;
+        if (persist) saveSettings();
+      }
+
+      function setPrepVoiceRate(rate, persist = true) {
+        const clamped = Math.round(Math.max(0.5, Math.min(1.8, rate)) * 100) / 100;
+        state.prepVoiceRate = clamped;
+        prepRateRange.value = String(clamped);
+        prepRateVal.textContent = `${clamped.toFixed(2)}x`;
+        if (persist) saveSettings();
+      }
+
+      function setCustomCycles(n, persist = true) {
+        const clamped = Math.max(1, Math.min(100, n));
+        state.customCycles = clamped;
+        state.targetCycles = clamped;
+        customCycleRange.value = String(clamped);
+        customCycleVal.textContent = String(clamped);
+        updateCycleUI();
+        if (persist) saveSettings();
+      }
+
+      const fields = [
+        { key: "inhale", rangeId: "inhaleRange", valId: "inhaleVal", min: 1, max: 20 },
+        { key: "hold1", rangeId: "hold1Range", valId: "hold1Val", min: 0, max: 20 },
+        { key: "exhale", rangeId: "exhaleRange", valId: "exhaleVal", min: 1, max: 20 },
+        { key: "hold2", rangeId: "hold2Range", valId: "hold2Val", min: 0, max: 20 }
+      ];
+
+      function setCustomField(key, value, persist = true) {
+        const f = fields.find((item) => item.key === key);
+        if (!f) return;
+        const clamped = Math.max(f.min, Math.min(f.max, value));
+        state.custom[key] = clamped;
+        document.getElementById(f.rangeId).value = String(clamped);
+        document.getElementById(f.valId).textContent = `${clamped}s`;
+        if (persist) saveSettings();
+      }
+
+      function syncUIFromState() {
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.mode === state.mode);
+        });
+        customPanel.classList.toggle("hidden", state.mode !== "custom");
+
+        setCustomField("inhale", state.custom.inhale, false);
+        setCustomField("hold1", state.custom.hold1, false);
+        setCustomField("exhale", state.custom.exhale, false);
+        setCustomField("hold2", state.custom.hold2, false);
+
+        customCycleRange.value = String(state.customCycles);
+        customCycleVal.textContent = String(state.customCycles);
+
+        const isPreset = [4, 11, 24, 0].includes(state.targetCycles);
+        document.querySelectorAll(".preset-btn").forEach((b) => {
+          const v = b.dataset.cycles;
+          const active = isPreset ? Number(v) === state.targetCycles : v === "custom";
+          b.classList.toggle("active", active);
+        });
+        customCyclePanel.classList.toggle("hidden", isPreset);
+
+        setVoiceRate(state.voiceRate, false);
+        setPrepVoiceRate(state.prepVoiceRate, false);
+
+        const setToggleUI = (el, enabled) => {
+          el.classList.toggle("active", enabled);
+          el.setAttribute("aria-pressed", String(enabled));
+        };
+        setToggleUI(togglePrep, state.prepEnabled);
+        setToggleUI(toggleVoice, state.voiceEnabled);
+        setToggleUI(toggleChime, state.chimeEnabled);
+        setToggleUI(toggleTick, state.tickEnabled);
+        setToggleUI(toggleVib, state.vibEnabled);
+        voiceSettingsPanel.classList.toggle("hidden", !state.voiceEnabled);
+
+        updateCycleUI();
+      }
+
       startPauseBtn.addEventListener("click", () => {
         if (state.running) stopTimer();
         else startTimer();
@@ -924,12 +953,6 @@
           resetAll();
         });
       });
-
-      const togglePrep = document.getElementById("togglePrep");
-      const toggleVoice = document.getElementById("toggleVoice");
-      const toggleChime = document.getElementById("toggleChime");
-      const toggleTick = document.getElementById("toggleTick");
-      const toggleVib = document.getElementById("toggleVib");
 
       togglePrep.addEventListener("click", () => {
         state.prepEnabled = !state.prepEnabled;
@@ -988,22 +1011,6 @@
         });
       });
 
-      const customCycleRange = document.getElementById("customCycleRange");
-      const customCycleVal = document.getElementById("customCycleVal");
-      function setVoiceRate(rate, persist = true) {
-        const clamped = Math.round(Math.max(0.5, Math.min(1.8, rate)) * 100) / 100;
-        state.voiceRate = clamped;
-        voiceRateRange.value = String(clamped);
-        voiceRateVal.textContent = `${clamped.toFixed(2)}x`;
-        if (persist) saveSettings();
-      }
-      function setPrepVoiceRate(rate, persist = true) {
-        const clamped = Math.round(Math.max(0.5, Math.min(1.8, rate)) * 100) / 100;
-        state.prepVoiceRate = clamped;
-        prepRateRange.value = String(clamped);
-        prepRateVal.textContent = `${clamped.toFixed(2)}x`;
-        if (persist) saveSettings();
-      }
       voiceRateRange.addEventListener("input", () => setVoiceRate(Number(voiceRateRange.value)));
       prepRateRange.addEventListener("input", () => setPrepVoiceRate(Number(prepRateRange.value)));
       testVoiceBtn.addEventListener("click", () => {
@@ -1011,33 +1018,7 @@
         speak("吸って、止めて、吐いて");
       });
 
-      function setCustomCycles(n, persist = true) {
-        const clamped = Math.max(1, Math.min(100, n));
-        state.customCycles = clamped;
-        state.targetCycles = clamped;
-        customCycleRange.value = String(clamped);
-        customCycleVal.textContent = String(clamped);
-        updateCycleUI();
-        if (persist) saveSettings();
-      }
       customCycleRange.addEventListener("input", () => setCustomCycles(Number(customCycleRange.value)));
-
-      const fields = [
-        { key: "inhale", rangeId: "inhaleRange", valId: "inhaleVal", min: 1, max: 20 },
-        { key: "hold1", rangeId: "hold1Range", valId: "hold1Val", min: 0, max: 20 },
-        { key: "exhale", rangeId: "exhaleRange", valId: "exhaleVal", min: 1, max: 20 },
-        { key: "hold2", rangeId: "hold2Range", valId: "hold2Val", min: 0, max: 20 }
-      ];
-
-      function setCustomField(key, value, persist = true) {
-        const f = fields.find((item) => item.key === key);
-        if (!f) return;
-        const clamped = Math.max(f.min, Math.min(f.max, value));
-        state.custom[key] = clamped;
-        document.getElementById(f.rangeId).value = String(clamped);
-        document.getElementById(f.valId).textContent = `${clamped}s`;
-        if (persist) saveSettings();
-      }
 
       fields.forEach((f) => {
         const el = document.getElementById(f.rangeId);
@@ -1055,7 +1036,29 @@
         });
       });
 
-      updateCycleUI();
+      const resetDefaultsBtn = document.getElementById("resetDefaultsBtn");
+      if (resetDefaultsBtn) {
+        resetDefaultsBtn.addEventListener("click", () => {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+          state.mode = "box";
+          state.custom = { inhale: 4, hold1: 4, exhale: 4, hold2: 4 };
+          state.targetCycles = 4;
+          state.customCycles = 10;
+          state.prepEnabled = true;
+          state.voiceEnabled = true;
+          state.voiceRate = 1.0;
+          state.prepVoiceRate = 1.0;
+          state.chimeEnabled = true;
+          state.tickEnabled = true;
+          state.vibEnabled = true;
+          resetAll();
+          syncUIFromState();
+          if (saveStatus) saveStatus.textContent = "初期化済";
+        });
+      }
+
+      loadSettings();
+      syncUIFromState();
     })();
   </script>
 </body>
