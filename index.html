@@ -444,7 +444,10 @@
     <section id="voiceSettingsPanel" class="card">
       <div class="section-title">
         <span>音声ガイド設定</span>
-        <button id="testVoiceBtn" class="icon-btn" type="button" style="padding: 4px 10px; font-size: 0.72rem;">テスト再生</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span id="saveStatus" style="font-size:0.68rem;color:var(--teal);">自動保存</span>
+          <button id="testVoiceBtn" class="icon-btn" type="button" style="padding: 4px 10px; font-size: 0.72rem;">テスト再生</button>
+        </div>
       </div>
       <div class="custom-row">
         <label for="voiceRateRange">本編速度</label>
@@ -462,8 +465,11 @@
       </div>
     </section>
 
+    <div style="display:flex;justify-content:center;gap:8px;">
+      <button id="resetDefaultsBtn" class="icon-btn" type="button" style="padding:6px 14px;">設定を初期値に戻す</button>
+    </div>
     <p class="note">
-      外部通信なし・ブラウザ標準機能（Web Speech API / Web Audio API）のみで動作します。
+      外部通信なし・ブラウザ標準機能（Web Speech API / Web Audio API）のみで動作します。設定は端末内に自動保存されます。
     </p>
   </main>
 
@@ -650,6 +656,17 @@
         state.remainingSec = step.sec;
         applyPhaseVisual(step);
         const STORAGE_KEY = "breathing_timer_settings_v1";
+      const saveStatus = document.getElementById("saveStatus");
+      let saveTimer = null;
+
+      function flashSaved() {
+        if (!saveStatus) return;
+        saveStatus.textContent = "保存済";
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          saveStatus.textContent = "自動保存";
+        }, 1200);
+      }
 
       function loadSettings() {
         try {
@@ -709,6 +726,7 @@
             vibEnabled: state.vibEnabled
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          flashSaved();
         } catch (_) {}
       }
 
@@ -749,6 +767,27 @@
         voiceSettingsPanel.classList.toggle("hidden", !state.voiceEnabled);
 
         updateCycleUI();
+      }
+
+      const resetDefaultsBtn = document.getElementById("resetDefaultsBtn");
+      if (resetDefaultsBtn) {
+        resetDefaultsBtn.addEventListener("click", () => {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+          state.mode = "box";
+          state.custom = { inhale: 4, hold1: 4, exhale: 4, hold2: 4 };
+          state.targetCycles = 4;
+          state.customCycles = 10;
+          state.prepEnabled = true;
+          state.voiceEnabled = true;
+          state.voiceRate = 1.0;
+          state.prepVoiceRate = 1.0;
+          state.chimeEnabled = true;
+          state.tickEnabled = true;
+          state.vibEnabled = true;
+          resetAll();
+          syncUIFromState();
+          if (saveStatus) saveStatus.textContent = "初期化済";
+        });
       }
 
       loadSettings();
